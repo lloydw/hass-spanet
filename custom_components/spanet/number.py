@@ -10,13 +10,17 @@ from .const import *
 from .entity import SpaEntity
 
 
+# Coordinator-based: reads are centralised, commands are queued per spa.
+PARALLEL_UPDATES = 0
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
     async_add_entity: AddEntitiesCallback,
 ) -> bool:
     entities = []
-    for coordinator in hass.data[DOMAIN]["spas"]:
+    for coordinator in config_entry.runtime_data.coordinators:
         if SK_FILT_RUNTIME in coordinator.state:
             entities.append(SpaNumber(
                 coordinator, "Filtration Runtime", SK_FILT_RUNTIME,
@@ -39,7 +43,6 @@ class SpaNumber(SpaEntity, NumberEntity):
 
     def __init__(self, coordinator, name, state_key, min_v, max_v, unit, icon, setter) -> None:
         super().__init__(coordinator, "number", name)
-        self.hass = coordinator.hass
         self._state_key = state_key
         self._setter = setter
         self._attr_native_min_value = min_v
@@ -67,7 +70,6 @@ class SpaLightSpeed(SpaEntity, NumberEntity):
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "number", "Light Speed")
-        self.hass = coordinator.hass
 
     @property
     def native_value(self):

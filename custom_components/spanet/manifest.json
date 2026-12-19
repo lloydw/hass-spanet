@@ -8,8 +8,12 @@
   "dependencies": [],
   "documentation": "https://github.com/lloydw/hass-spanet",
   "homekit": {},
+  "integration_type": "hub",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/lloydw/hass-spanet/issues",
+  "loggers": [
+    "custom_components.spanet"
+  ],
   "requirements": [],
   "ssdp": [],
   "version": "0.0.0",

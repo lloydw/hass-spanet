@@ -17,6 +17,10 @@ def partial(callback, arg1):
 
     return m
 
+# Coordinator-based: reads are centralised, commands are queued per spa.
+PARALLEL_UPDATES = 0
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
@@ -24,7 +28,7 @@ async def async_setup_entry(
 ) -> bool:
     entities = []
 
-    for coordinator in hass.data[DOMAIN]["spas"]:
+    for coordinator in config_entry.runtime_data.coordinators:
         for k, v in coordinator.get_state(SK_PUMPS).items():
             # Stage 1: retain the existing switch (and its entity ID) for
             # multi-speed pumps until the V2 command mapping is verified.
@@ -32,7 +36,11 @@ async def async_setup_entry(
             if v["hasSwitch"] or coordinator.is_forced_single_speed_switch(k, v):
                 entities.append(SpaSwitch(coordinator, f"Pump {k}", f"{SK_PUMPS}.{k}.state", partial(coordinator.set_pump, k)))
 
-        entities.append(SpaSwitch(coordinator, f"Lights", f"{SK_LIGHTS}.state", coordinator.set_lights))
+        lights = SpaSwitch(coordinator, f"Lights", f"{SK_LIGHTS}.state", coordinator.set_lights)
+        # The light entity has full control; this on/off switch duplicates
+        # it, so new installs get it disabled (existing ones keep theirs).
+        lights._attr_entity_registry_enabled_default = False
+        entities.append(lights)
 
         # One-touch sanitise / clean cycle (on = start the 20-min cycle, off = cancel).
         entities.append(SpaSwitch(coordinator, "Sanitise", SK_SANITISE, coordinator.set_sanitise))
@@ -52,7 +60,6 @@ class SpaSwitch(SpaEntity, SwitchEntity):
 
     def __init__(self, coordinator, name, state_key, switch_callback) -> None:
         super().__init__(coordinator, "switch", name)
-        self.hass = coordinator.hass
         self._state_key = state_key
         self._switch_callback = switch_callback
 

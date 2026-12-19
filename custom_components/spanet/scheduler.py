@@ -17,8 +17,11 @@ class Task:
 
 class Scheduler:
 
-    def __init__(self):
+    def __init__(self, fatal_exceptions: tuple[type[BaseException], ...] = ()):
         self.tasks = []
+        # Errors that must reach the caller instead of being retried, such as
+        # rejected credentials that need the user to sign in again.
+        self.fatal_exceptions = fatal_exceptions
 
     def add_task(self, interval: int, callback):
         task = Task(interval, callback)
@@ -32,6 +35,8 @@ class Scheduler:
                 try:
                     await task.callback()
                     task.error_count = 0
+                except self.fatal_exceptions:
+                    raise
                 except Exception as e:
                     task.error_count = task.error_count + 1
                     logger.error(f"Error #{task.error_count} running task {task.callback.__name__}\n{traceback.format_exc()}\n")

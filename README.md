@@ -33,6 +33,22 @@ Control your SpaNET Spa with Home Assistant
 
 Simply add the plugin and then provide your SpaNET email and password, all Spas on your account will accessible.
 
+If SpaNET stops accepting the saved password, Home Assistant shows a
+**Re-authenticate** prompt under Settings → Devices & Services; enter the
+new password there. Each account can be added once.
+
+For bug reports, use **Download diagnostics** on the SpaNET device page;
+email, password, device id and MAC address are removed from the file.
+
+### Upgrading: status entities moved to `binary_sensor`
+
+Heater, sanitise, sleeping, filtering and pump status used to be created as
+`sensor.*` entities with "on"/"off" text. They are now `binary_sensor.*`
+entities with the same object id (for example `sensor.spa_heater` becomes
+`binary_sensor.spa_heater`), keeping their name, icon and area. A repair
+notice lists every changed id; update dashboards and automations that use
+them.
+
 ## Pump configuration (V2 development preview)
 
 Existing SpaNET installations need **no pump setup or migration**. On upgrade,
@@ -84,7 +100,7 @@ Each spa exposes the following entities (prefixed with your spa's name):
 
 | Entity | Type | Notes |
 | --- | --- | --- |
-| Climate | `climate` | Target/current temperature, heating state |
+| Climate | `climate` | Target/current temperature, heating state, and the operation modes (Normal / Economy / Away / Weekend) as presets |
 | Pumps | `switch` / `select` | Existing pumps keep their switches; verified two-speed pumps additionally gain a mode selector |
 | Blower | `fan` | On/off, variable speed (1–5) and a `ramp` preset |
 | Lights | `light` | On/off, brightness, an RGB colour wheel that snaps to the nearest supported spa colour, and the fade / step / party effect modes |
@@ -95,6 +111,8 @@ Each spa exposes the following entities (prefixed with your spa's name):
 | Auto Sanitise Time | `time` | Daily automatic sanitise time |
 | Pump Timeout | `number` | Auto-off timeout for pumps/operation |
 | Operation Mode / Power Save / Sleep Timers | `select` / `switch` | |
+| Heater / Sleeping / Filtering / Pump status | `binary_sensor` | Running status |
+| Water / Set Temperature | `sensor` | Kept as long-term statistics |
 
 # dashboards
 <img width="334" align="center" alt="Climate" src="https://github.com/lloydw/hass-spanet/assets/297244/f3ab03b6-e5a9-43fd-bdc5-dcf80f7e64e6">

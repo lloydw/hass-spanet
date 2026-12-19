@@ -1,7 +1,7 @@
 """Constants for the spanet integration."""
 
 DOMAIN = "spanet"
-DEVICE_ID = "device_id"
+CONF_DEVICE_ID = "device_id"
 
 SK_SETTEMP = "setTemperature"
 SK_WATERTEMP = "currentTemperature"

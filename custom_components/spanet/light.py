@@ -20,13 +20,17 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+# Coordinator-based: reads are centralised, commands are queued per spa.
+PARALLEL_UPDATES = 0
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
     async_add_entity: AddEntitiesCallback,
 ) -> bool:
     entities = []
-    for coordinator in hass.data[DOMAIN]["spas"]:
+    for coordinator in config_entry.runtime_data.coordinators:
         if SK_LIGHTS in coordinator.state:
             entities.append(SpaLight(coordinator))
     async_add_entity(entities)
@@ -66,7 +70,6 @@ class SpaLight(SpaEntity, LightEntity):
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "light", "Lights")
-        self.hass = coordinator.hass
 
     def _lights(self):
         return self.coordinator.get_state(SK_LIGHTS)

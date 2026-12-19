@@ -1,7 +1,8 @@
 {
   "config": {
     "abort": {
-      "already_configured": "Device is already configured"
+      "already_configured": "Account is already configured",
+      "reauth_successful": "Re-authentication was successful"
     },
     "error": {
       "cannot_connect": "Failed to connect",
@@ -12,6 +13,13 @@
       "user": {
         "data": {
           "email": "Email",
+          "password": "Password"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in to SpaNET again",
+        "description": "SpaNET no longer accepts the saved password for {email}. Enter the current password.",
+        "data": {
           "password": "Password"
         }
       }
@@ -37,6 +45,131 @@
     "error": {
       "unsupported_pump": "This controller reports an unsupported or non-controllable pump. Two-speed controls were not enabled.",
       "confirmation_required": "Please confirm the hardware is two-speed before enabling its controls."
+    }
+  },
+  "entity": {
+    "climate": {
+      "spa": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "normal": "Normal",
+              "economy": "Economy",
+              "away": "Away",
+              "weekend": "Weekend"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "water_temperature": {
+        "name": "Water temperature"
+      },
+      "set_temperature": {
+        "name": "Set temperature"
+      },
+      "pump_mode": {
+        "name": "Pump {number} mode"
+      },
+      "circulation_pump_mode": {
+        "name": "Circulation pump mode"
+      }
+    },
+    "switch": {
+      "pump": {
+        "name": "Pump {number}"
+      },
+      "circulation_pump": {
+        "name": "Circulation pump"
+      },
+      "lights": {
+        "name": "Lights"
+      },
+      "sanitise": {
+        "name": "Sanitise"
+      },
+      "sleep_timer": {
+        "name": "Sleep timer {number}"
+      },
+      "element_boost": {
+        "name": "Element boost"
+      }
+    },
+    "select": {
+      "operation_mode": {
+        "name": "Operation mode"
+      },
+      "power_save": {
+        "name": "Power save"
+      },
+      "heat_pump": {
+        "name": "Heat pump"
+      },
+      "pump_mode": {
+        "name": "Pump {number} mode"
+      },
+      "circulation_pump_mode": {
+        "name": "Circulation pump mode"
+      },
+      "filtration_interval": {
+        "name": "Filtration interval"
+      },
+      "keypad_lock": {
+        "name": "Keypad lock"
+      }
+    },
+    "number": {
+      "filtration_runtime": {
+        "name": "Filtration runtime"
+      },
+      "pump_timeout": {
+        "name": "Pump timeout"
+      },
+      "light_speed": {
+        "name": "Light speed"
+      }
+    },
+    "fan": {
+      "blower": {
+        "name": "Blower"
+      }
+    },
+    "light": {
+      "lights": {
+        "name": "Lights"
+      }
+    },
+    "time": {
+      "sanitise_time": {
+        "name": "Sanitise time"
+      }
+    },
+    "binary_sensor": {
+      "heater": {
+        "name": "Heater"
+      },
+      "sanitise": {
+        "name": "Sanitise"
+      },
+      "sleeping": {
+        "name": "Sleeping"
+      },
+      "filtering": {
+        "name": "Filtering"
+      },
+      "pump": {
+        "name": "Pump {number}"
+      },
+      "circulation_pump": {
+        "name": "Circulation pump"
+      }
+    }
+  },
+  "issues": {
+    "binary_sensors_moved": {
+      "title": "SpaNET status entities moved to binary sensors",
+      "description": "Heater, sanitise, sleeping, filtering and pump status are now binary sensors, so their entity IDs changed domain. Update any dashboards, automations and scripts that use the old IDs:\n\n{entities}\n\nDismiss this message when you are done."
     }
   }
 }

@@ -18,13 +18,17 @@ SPEED_RANGE = (1, 5)
 PRESET_RAMP = BLOWER_STATUS_RAMP
 
 
+# Coordinator-based: reads are centralised, commands are queued per spa.
+PARALLEL_UPDATES = 0
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
     async_add_entity: AddEntitiesCallback,
 ) -> bool:
     entities = []
-    for coordinator in hass.data[DOMAIN]["spas"]:
+    for coordinator in config_entry.runtime_data.coordinators:
         blower = coordinator.state.get(SK_BLOWER)
         if blower and blower.get("hasSwitch"):
             entities.append(SpaBlowerFan(coordinator, "Blower"))

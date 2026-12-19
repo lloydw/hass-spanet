@@ -3,21 +3,23 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Mapping
 from typing import Any
 
+import aiohttp
 import voluptuous as vol
 
 from homeassistant import config_entries
-from homeassistant.config_entries import OptionsFlowWithReload
+from homeassistant.config_entries import ConfigFlowResult, OptionsFlowWithReload
 from homeassistant.helpers.selector import (
     SelectSelector, SelectSelectorConfig, SelectSelectorMode,
 )
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import aiohttp_client
 
-from .spanet import SpaNet, SpaNetAuthFailed
-from .const import DOMAIN, OPT_ENABLE_HEAT_PUMP, SK_PUMPS
+from .spanet import SpaNet, SpaNetApiError, SpaNetAuthFailed
+from .identity import normalize_email
+from .const import CONF_DEVICE_ID, DOMAIN, OPT_ENABLE_HEAT_PUMP, SK_PUMPS
 from .pump_options import (
     OPT_PUMP_CONTROL_MODES, OPT_PUMP_UNVERIFIED_CONFIRMATIONS,
     PUMP_CONTROL_AUTO, PUMP_CONTROL_SINGLE, PUMP_CONTROL_TWO_SPEED,
@@ -40,31 +42,81 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Handle the initial step."""
         if user_input is None:
             return self.async_show_form(
                 step_id="user", data_schema=ConfigFlow.STEP_USER_DATA_SCHEMA
             )
 
-        errors = {}
+        await self.async_set_unique_id(normalize_email(user_input["email"]))
+        self._abort_if_unique_id_configured()
 
-        try:
-            info = await ConfigFlow.validate_input(self.hass, user_input)
-        except SpaNetAuthFailed:
-            errors["base"] = "invalid_auth"
-        except Exception:  # pylint: disable=broad-except
-            _LOGGER.exception("Unexpected exception")
-            errors["base"] = "unknown"
-        else:
-            return self.async_create_entry(title=info["title"], data=user_input)
+        device_id = str(uuid.uuid4())
+        errors = await self._async_try_login(user_input, device_id)
+        if not errors:
+            return self.async_create_entry(
+                title="SpaNET",
+                data={**user_input, CONF_DEVICE_ID: device_id},
+            )
 
         return self.async_show_form(
-            step_id="user", data_schema=STEP_USER_DATA_SCHEMA, errors=errors
+            step_id="user",
+            data_schema=self.add_suggested_values_to_schema(
+                ConfigFlow.STEP_USER_DATA_SCHEMA,
+                {"email": user_input.get("email")},
+            ),
+            errors=errors,
         )
 
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        """SpaNET rejected the saved login; ask for the password again."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        entry = self._get_reauth_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data = {**entry.data, "password": user_input["password"]}
+            device_id = data.get(CONF_DEVICE_ID) or str(uuid.uuid4())
+            errors = await self._async_try_login(data, device_id)
+            if not errors:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data_updates={
+                        "password": user_input["password"],
+                        CONF_DEVICE_ID: device_id,
+                    },
+                )
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema({vol.Required("password"): str}),
+            description_placeholders={"email": entry.data["email"]},
+            errors=errors,
+        )
+
+    async def _async_try_login(
+        self, data: Mapping[str, Any], device_id: str
+    ) -> dict[str, str]:
+        try:
+            await ConfigFlow.validate_input(self.hass, data, device_id)
+        except SpaNetAuthFailed:
+            return {"base": "invalid_auth"}
+        except (SpaNetApiError, aiohttp.ClientError, TimeoutError):
+            return {"base": "cannot_connect"}
+        except Exception:  # pylint: disable=broad-except
+            _LOGGER.exception("Unexpected exception")
+            return {"base": "unknown"}
+        return {}
+
     @staticmethod
-    async def validate_input(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, Any]:
+    async def validate_input(
+        hass: HomeAssistant, data: Mapping[str, Any], device_id: str | None = None
+    ) -> dict[str, Any]:
         """Validate the user input allows us to connect.
 
         Data has the keys from STEP_USER_DATA_SCHEMA with values provided by the user.
@@ -73,11 +125,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         session = aiohttp_client.async_get_clientsession(hass)
         spanet = SpaNet(session)
         _LOGGER.debug("Validating SpaNET credentials")
-        try:
-            await spanet.authenticate(data["email"], data["password"], str(uuid.uuid4()))
-        except Exception as e:
-            _LOGGER.info(e)
-            raise
+        await spanet.authenticate(
+            data["email"], data["password"], device_id or str(uuid.uuid4())
+        )
         return {"title": "SpaNET"}
 
     @staticmethod
@@ -104,8 +154,8 @@ class OptionsFlowHandler(OptionsFlowWithReload):
     def _discover_pumps(self):
         """Map human-readable form labels to stable spa+number keys."""
         found = {}
-        data = self.hass.data.get(DOMAIN, {})
-        coordinators = data.get("spas", [])
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        coordinators = getattr(runtime, "coordinators", [])
         # If account contains multiple spas, names keep the form readable.
         for coordinator in coordinators:
             if coordinator.config_entry.entry_id != self.config_entry.entry_id:
@@ -142,12 +192,12 @@ class OptionsFlowHandler(OptionsFlowWithReload):
             mode=SelectSelectorMode.DROPDOWN,
         ))
 
-    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self.async_step_settings(user_input)
 
     async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Manage heat pump and each available pump in one Configure screen."""
         if not self._pump_fields:
             self._pump_fields = self._discover_pumps()
@@ -229,7 +279,7 @@ class OptionsFlowHandler(OptionsFlowWithReload):
 
     async def async_step_confirm_two_speed(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Require informed consent before enabling unverified speed commands."""
         if self._pending_options is None:
             return await self.async_step_settings()

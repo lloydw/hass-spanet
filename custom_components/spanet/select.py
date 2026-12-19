@@ -14,6 +14,10 @@ from .entity import SpaEntity
 import logging
 logger = logging.getLogger(__name__)
 
+# Coordinator-based: reads are centralised, commands are queued per spa.
+PARALLEL_UPDATES = 0
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
@@ -23,7 +27,7 @@ async def async_setup_entry(
 
     entities = []
 
-    for coordinator in hass.data[DOMAIN]["spas"]:
+    for coordinator in config_entry.runtime_data.coordinators:
 
         entities.append(SpaSelect(coordinator, "Operation Mode", SK_OPERATION_MODE, OPERATION_MODES[1:], coordinator.set_operation_mode))
         entities.append(SpaSelect(coordinator, "Power Save", SK_POWER_SAVE, POWER_SAVE[1:], coordinator.set_power_save))
@@ -51,7 +55,6 @@ class SpaSelect(SpaEntity, SelectEntity):
 
     def __init__(self, coordinator, name, state_key, options, setter, sub_key=None) -> None:
         super().__init__(coordinator, "select", name)
-        self.hass = coordinator.hass
         self._state_key = state_key
         self._options = options
         self._sub_key = sub_key

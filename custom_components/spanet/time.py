@@ -12,13 +12,17 @@ from .const import *
 from .entity import SpaEntity
 
 
+# Coordinator-based: reads are centralised, commands are queued per spa.
+PARALLEL_UPDATES = 0
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     config_entry: ConfigEntry,
     async_add_entity: AddEntitiesCallback,
 ) -> bool:
     entities = []
-    for coordinator in hass.data[DOMAIN]["spas"]:
+    for coordinator in config_entry.runtime_data.coordinators:
         if SK_SANITISE_TIME in coordinator.state:
             entities.append(SpaSanitiseTime(coordinator))
     async_add_entity(entities)
@@ -31,7 +35,6 @@ class SpaSanitiseTime(SpaEntity, TimeEntity):
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "time", "Sanitise Time")
-        self.hass = coordinator.hass
 
     @property
     def native_value(self):

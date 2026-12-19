@@ -107,7 +107,7 @@ class StartupReadinessTests(unittest.TestCase):
     def test_setup_never_publishes_spas_before_initial_refresh(self):
         source = (COMPONENT / "__init__.py").read_text(encoding="utf-8")
         first = source.index("await coordinator.async_config_entry_first_refresh()")
-        publish = source.index('hass.data[DOMAIN]["spas"].extend(')
+        publish = source.index("config_entry.runtime_data = SpaNetData(\n        spanet,")
         self.assertLess(first, publish)
 
 
